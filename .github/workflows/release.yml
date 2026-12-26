@@ -15,7 +15,11 @@ permissions:
   contents: write
 
 jobs:
+  arm64-natives:
+    uses: ./.github/workflows/arm64-natives.yml
+
   release:
+    needs: arm64-natives
     runs-on: windows-latest
     timeout-minutes: 90
 
@@ -108,6 +112,12 @@ jobs:
             exit 1
           fi
 
+      - name: Download ARM64 natives
+        uses: actions/download-artifact@v4
+        with:
+          name: arm64-natives
+          path: arm64-natives
+
       - name: Build
         shell: bash
         run: |
@@ -119,7 +129,7 @@ jobs:
           #     the same command list as the build, not on the following line.
           set +e
           set -o pipefail
-          cmd //c "gradlew.bat clean jar -Pmod_version=${{ steps.version.outputs.version }} -Porg.gradle.jvmargs=-Xmx4G --no-daemon --stacktrace" 2>&1 | tee /tmp/ar-build.log
+          cmd //c "gradlew.bat clean jar -Pmod_version=${{ steps.version.outputs.version }} -Par.prebuiltNatives=arm64-natives -Porg.gradle.jvmargs=-Xmx4G --no-daemon --stacktrace" 2>&1 | tee /tmp/ar-build.log
           status=$?
           echo "gradle exit status: $status"
           exit "$status"
@@ -146,6 +156,8 @@ jobs:
             exit 1
           fi
           echo "$natives"
+          echo "$natives" | grep -q 'natives/linux-arm64/' || { echo "missing linux-arm64 native" >&2; exit 1; }
+          echo "$natives" | grep -q 'natives/android-arm64/' || { echo "missing android-arm64 native" >&2; exit 1; }
 
       - name: Upload build output
         uses: actions/upload-artifact@v4
